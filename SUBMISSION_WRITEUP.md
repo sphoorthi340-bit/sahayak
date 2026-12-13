@@ -1,5 +1,7 @@
 # Sahayak (सहायक): When Towers Fall, Communities Must Not
 
+Historical hackathon submission. See the [current project README](README.md) for verified capabilities and deployment limits.
+
 **Track:** Climate & Global Resilience
 **Team:** Shashank | ECE Student, Hyderabad, India
 

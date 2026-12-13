@@ -1,5 +1,7 @@
 # Sahayak
 
+Repository owner: [S Shashank Sphoorthi](https://github.com/sphoorthi340-bit).
+
 Sahayak is a disaster-communication prototype built for the Gemma 4 Good hackathon. The ESP32 firmware uses ESP-NOW for field reports. A FastAPI gateway reads base-station serial data, stores incidents in SQLite, and streams updates to a React dashboard for citizens, leaders, and responders.
 
 | Component | Repository path |
