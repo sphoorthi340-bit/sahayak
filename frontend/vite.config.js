@@ -3,6 +3,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+const apiOrigin = process.env.SAHAYAK_API_ORIGIN || "http://127.0.0.1:8000";
+const allowedHosts = (process.env.SAHAYAK_ALLOWED_HOSTS || "").split(",").map(host => host.trim()).filter(Boolean);
+
 export default defineConfig({
   plugins: [
     react(),
@@ -54,21 +57,21 @@ export default defineConfig({
     })
   ],
   server: {
-    allowedHosts: true,
-    host: "0.0.0.0",
+    allowedHosts,
+    host: "127.0.0.1",
     port: 5173,
     proxy: {
-      '/alerts':       { target: 'http://localhost:8000', changeOrigin: true },
-      '/stream':       { target: 'http://localhost:8000', changeOrigin: true },
-      '/instructions': { target: 'http://localhost:8000', changeOrigin: true },
-      '/manual-alert': { target: 'http://localhost:8000', changeOrigin: true },
-      '/demo':         { target: 'http://localhost:8000', changeOrigin: true },
-      '/ask':          { target: 'http://localhost:8000', changeOrigin: true },
-      '/health':       { target: 'http://localhost:8000', changeOrigin: true },
-      '/serial':       { target: 'http://localhost:8000', changeOrigin: true },
-      '/ollama':       { target: 'http://localhost:8000', changeOrigin: true },
-      '/situation':    { target: 'http://localhost:8000', changeOrigin: true },
-      '/nodes':        { target: 'http://localhost:8000', changeOrigin: true },
+      '/alerts':       { target: apiOrigin, changeOrigin: true },
+      '/stream':       { target: apiOrigin, changeOrigin: true },
+      '/instructions': { target: apiOrigin, changeOrigin: true },
+      '/manual-alert': { target: apiOrigin, changeOrigin: true },
+      '/demo':         { target: apiOrigin, changeOrigin: true },
+      '/ask':          { target: apiOrigin, changeOrigin: true },
+      '/health':       { target: apiOrigin, changeOrigin: true },
+      '/serial':       { target: apiOrigin, changeOrigin: true },
+      '/ollama':       { target: apiOrigin, changeOrigin: true },
+      '/situation':    { target: apiOrigin, changeOrigin: true },
+      '/nodes':        { target: apiOrigin, changeOrigin: true },
     }
   },
 });

@@ -1,17 +1,17 @@
 # backend/tests/conftest.py
 # Runs before any test module is collected.
-# Ensures the DB schema exists and serial is mocked for CI.
+# Disable hardware input and create a fresh database for each test.
 
 import os
-from unittest.mock import patch
+import pytest
 
-# Must be set before importing main
-os.environ.setdefault("SERIAL_PORT", "/dev/null")
+os.environ["SERIAL_PORT"] = ""
 
-# Patch serial.Serial so the import-time side-effects don't crash on CI
-with patch("serial.Serial", side_effect=Exception("CI: no serial port")):
-    import main  # noqa: E402  (import after env/mock setup)
+import main
 
-# TestClient(app) at module level does NOT trigger the lifespan context,
-# so init_db() never runs. Call it explicitly here before any test.
-main.init_db()
+
+@pytest.fixture(autouse=True)
+def test_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.sqlite")
+    monkeypatch.setattr(main, "_demo_task", None)
+    main.init_db()

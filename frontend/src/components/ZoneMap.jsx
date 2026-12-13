@@ -83,7 +83,7 @@ export default function ZoneMap({ zoneCounts = {} }) {
                 fontWeight="500"
                 fontFamily="Inter, system-ui, sans-serif"
               >
-                {isActive ? `⚠ ${count} alert${count > 1 ? "s" : ""}` : "✓ Clear"}
+                {isActive ? `${count} alert${count > 1 ? "s" : ""}` : "No reports"}
               </text>
 
               {/* Pulse ring for active zones */}

@@ -1,7 +1,9 @@
 # backend/tests/test_main.py
-# conftest.py handles: serial mock + init_db() before these tests run.
+# conftest.py disables serial and initializes an isolated database for each test.
 
+from queue import SimpleQueue
 from fastapi.testclient import TestClient
+import main
 from main import app
 
 client = TestClient(app)
@@ -128,3 +130,17 @@ def test_demo_trigger():
     r = client.post("/demo")
     assert r.status_code == 200
     assert r.json()["status"] in ("started", "already running")
+
+
+def test_alert_stream_preserves_each_alert_when_multiple_are_saved():
+    first = main.save_alert("node-1", "flood", "high", "zone_A", 100, -62)
+    second = main.save_alert("node-2", "medical", "high", "zone_B", 101, -65)
+    receiver = SimpleQueue()
+    main.sse_clients.add(receiver)
+    try:
+        main.notify_sse(first)
+        main.notify_sse(second)
+        assert receiver.get_nowait()["id"] == first
+        assert receiver.get_nowait()["id"] == second
+    finally:
+        main.sse_clients.discard(receiver)
