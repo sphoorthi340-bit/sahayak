@@ -61,7 +61,9 @@ const OFFLINE_PROTOCOLS = {
 // ─── UTILS ───────────────────────────────────────────────
 function timeAgo(iso) {
   if (!iso) return "";
-  const diff = Math.floor((Date.now() - new Date(iso + "Z")) / 1000);
+  const timestamp = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : iso + "Z");
+  if (Number.isNaN(timestamp.getTime())) return "";
+  const diff = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
   if (diff < 60)  return `${diff} seconds ago`;
   if (diff < 3600) return `${Math.floor(diff/60)} minutes ago`;
   return `${Math.floor(diff/3600)} hours ago`;
@@ -75,15 +77,26 @@ function parseSteps(text) {
     .filter(l => l.length > 5);
 }
 
+const ZONES = ["Mundakkai", "Chooralmala", "Attamala", "Noolpuzha"];
+
 function getZone(location) {
-  if (!location) return "Mundakkai";
-  const loc = location.toLowerCase();
-  if (loc.includes("_a") || loc.includes("zone a") || loc === "a" || loc.includes("mundakkai")) return "Mundakkai";
-  if (loc.includes("_b") || loc.includes("zone b") || loc === "b" || loc.includes("chooralmala")) return "Chooralmala";
-  if (loc.includes("_c") || loc.includes("zone c") || loc === "c" || loc.includes("attamala")) return "Attamala";
-  if (loc.includes("_d") || loc.includes("zone d") || loc === "d" || loc.includes("noolpuzha")) return "Noolpuzha";
-  const hash = loc.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  return ["Mundakkai", "Chooralmala", "Attamala", "Noolpuzha"][hash % 4];
+  const name = location?.trim().toLowerCase();
+  const code = /^(?:zone[_ ]+)?([a-d])$/.exec(name ?? "")?.[1];
+  return code ? ZONES[code.charCodeAt(0) - "a".charCodeAt(0)]
+    : ZONES.find(zone => zone.toLowerCase() === name);
+}
+
+function alertLocation(location) {
+  const zone = getZone(location);
+  return zone ? `Zone ${zone}` : "Zone unassigned";
+}
+
+function mergeAlerts(current, updates) {
+  const byId = new Map(current.map(alert => [alert.id, alert]));
+  for (const alert of updates) {
+    byId.set(alert.id, { ...byId.get(alert.id), ...alert });
+  }
+  return [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 20);
 }
 
 // ─── HOOKS (SSE Based) ───────────────────────────────────
@@ -97,7 +110,7 @@ function useAlerts() {
       const r = await fetch(`${API_BASE}/alerts`);
       if (!r.ok) throw new Error("API error");
       const data = await r.json();
-      setAlerts(data.alerts || []);
+      setAlerts(current => mergeAlerts(current, data.alerts || []));
       setError(null);
     } catch (e) {
       setError("Cannot reach server");
@@ -111,23 +124,13 @@ function useAlerts() {
     
     // Connect to SSE for real-time updates
     const sse = new EventSource(`${API_BASE}/stream/alerts`);
-    sse.onopen = () => setError(null);
+    sse.onopen = fetchAlerts;
     sse.onmessage = (e) => {
       const incoming = JSON.parse(e.data);
-      setAlerts(prev => {
-        if (prev.some(a => a.id === incoming.alert_id || a.id === incoming.id)) return prev;
-        return [{
-          id:          incoming.alert_id || incoming.id,
-          node_id:     incoming.node_id,
-          hazard:      incoming.hazard,
-          severity:    incoming.severity,
-          location:    incoming.location,
-          source:      incoming.source,
-          battery_pct: incoming.battery_pct,
-          response:    incoming.response || null,
-          received_at: incoming.received_at || new Date().toISOString(),
-        }, ...prev].slice(0, 20);
-      });
+      const id = incoming.id ?? incoming.alert_id;
+      if (id != null) {
+        setAlerts(current => mergeAlerts(current, [{ ...incoming, id }]));
+      }
       setError(null);
     };
     sse.onerror = () => {
@@ -411,8 +414,10 @@ function CitizenView({ latestAlert, isOnline, globalLang, setGlobalLang }) {
           <div>
             {latestAlert && (
               <div className="flex items-center gap-2 mb-2">
-                <AlertPulse active={true} />
-                <span className="text-xs font-bold uppercase tracking-widest opacity-80">Active Alert</span>
+                {latestAlert.source !== "demo" && <AlertPulse active={true} />}
+                <span className="text-xs font-bold uppercase tracking-widest opacity-80">
+                  {latestAlert.source === "demo" ? "Simulated alert" : "Active alert"}
+                </span>
               </div>
             )}
             <span className="text-5xl block mb-1">{cfg.icon}</span>
@@ -529,7 +534,7 @@ function PanchayatView({ alerts, globalLang, setGlobalLang }) {
   const zoneCounts = {};
   alerts.forEach(a => {
     const zone = getZone(a.location);
-    zoneCounts[zone] = (zoneCounts[zone] || 0) + 1;
+    if (zone) zoneCounts[zone] = (zoneCounts[zone] || 0) + 1;
   });
 
   const hazardCounts = {};
@@ -599,14 +604,13 @@ function PanchayatView({ alerts, globalLang, setGlobalLang }) {
           <div className="flex flex-col gap-2">
             {alerts.slice(0, 8).map((a, i) => {
               const c = HAZARD_CONFIG[a.hazard] || HAZARD_CONFIG.flood;
-              const zone = getZone(a.location);
               return (
                 <div key={i} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
                   <span className="text-xl">{c.icon}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800">{c.label}</p>
                     <p className="text-xs text-gray-400 flex items-center gap-1">
-                      {a.node_id} · Zone {zone} · {timeAgo(a.received_at)}
+                      {a.node_id} · {alertLocation(a.location)} · {timeAgo(a.received_at)}
                       {a.battery_pct !== undefined && (
                         <span className="font-medium ml-1 flex items-center gap-0.5" title="Battery">
                           <span className={a.battery_pct < 20 ? "text-red-500" : "text-gray-400"}>🔋</span>
@@ -719,14 +723,13 @@ function ResponderView({ alerts, globalLang, setGlobalLang }) {
         <div className="flex flex-col gap-2">
           {alerts.slice(0, 5).map((a, i) => {
             const c = HAZARD_CONFIG[a.hazard] || HAZARD_CONFIG.flood;
-            const zone = getZone(a.location);
             return (
               <div key={i} className={`p-3 rounded-xl ${c.light} border ${c.border} flex items-center gap-3`}>
                 <span className="text-lg">{c.icon}</span>
                 <div className="flex-1">
                   <p className={`text-sm font-semibold ${c.text}`}>{c.label}</p>
                   <p className="text-xs text-gray-500 flex items-center gap-1">
-                    {a.node_id} · Zone {zone} · {timeAgo(a.received_at)}
+                    {a.node_id} · {alertLocation(a.location)} · {timeAgo(a.received_at)}
                     {a.battery_pct !== undefined && (
                       <span className="font-medium ml-1 flex items-center gap-0.5" title="Battery">
                         <span className={a.battery_pct < 20 ? "text-red-500" : "text-gray-400"}>🔋</span>
@@ -760,28 +763,25 @@ const TECH_STACK = [
   { label: "SSE Stream",   color: "from-pink-500 to-pink-700" },
 ];
 
-const IMPACT_STATS = [
-  {
-    event: "Wayanad Landslides 2024",
-    icon: "⛰️",
-    stats: [
-      { value: "100%", label: "Cell tower failure" },
-      { value: "420+", label: "Lives lost" },
-      { value: "0", label: "Digital warnings sent" },
-    ],
-  },
-  {
-    event: "Cyclone Michaung 2023",
-    icon: "🌀",
-    stats: [
-      { value: "30%", label: "Tower failure" },
-      { value: "4M+", label: "People affected" },
-      { value: "17hrs", label: "Communication blackout" },
-    ],
-  },
-];
-
 function InfoView() {
+  const [demoStatus, setDemoStatus] = useState("");
+  const [startingDemo, setStartingDemo] = useState(false);
+
+  async function startDemo() {
+    setStartingDemo(true);
+    setDemoStatus("");
+    try {
+      const response = await fetch(`${API_BASE}/demo`, { method: "POST" });
+      if (!response.ok) throw new Error("Demo request failed");
+      const { status } = await response.json();
+      setDemoStatus(status === "already running" ? "A simulation is already running." : "Simulation started. Open Citizen to see the demo alerts.");
+    } catch {
+      setDemoStatus("Could not start the simulation. Check the local backend connection.");
+    } finally {
+      setStartingDemo(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 animate-fade-slide-in">
       <div className="bg-gradient-to-br from-gray-900 to-slate-800 text-white rounded-2xl p-5 shadow-lg text-center">
@@ -810,40 +810,20 @@ function InfoView() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 shadow-sm">
-        <p className="text-xs text-gray-400 font-medium mb-1 uppercase tracking-wide">Why Sahayak Matters</p>
-        <p className="text-xs text-gray-500 mb-3">Real disasters where communication failed</p>
-        {IMPACT_STATS.map((disaster) => (
-          <div key={disaster.event} className="mb-4 last:mb-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-lg">{disaster.icon}</span>
-              <p className="text-sm font-bold text-gray-800">{disaster.event}</p>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {disaster.stats.map((stat) => (
-                <div key={stat.label} className="bg-red-50 rounded-xl p-2 text-center">
-                  <p className="text-lg font-black text-red-600">{stat.value}</p>
-                  <p className="text-[10px] text-red-400 font-medium leading-tight">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
       <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl p-4 shadow-lg text-center">
         <p className="text-2xl mb-1">🏆</p>
         <p className="text-sm font-bold">Gemma 4 Good Hackathon</p>
         <p className="text-xs opacity-75 mt-1">Kaggle × Google DeepMind 2026</p>
       </div>
 
-      <p 
-        className="text-center text-xs text-gray-300 pb-2 cursor-pointer"
-        onDoubleClick={() => fetch(`${API_BASE}/demo`, { method: 'POST' })}
-        title="Double-click to start demo sequence"
-      >
-        Sahayak v1.0.0 (Phase 3)
-      </p>
+      <div className="bg-white rounded-2xl p-4 shadow-sm">
+        <button type="button" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+          onClick={startDemo} disabled={startingDemo}>
+          {startingDemo ? "Starting simulation…" : "Start software simulation"}
+        </button>
+        <p className="mt-2 text-xs text-gray-600">Adds synthetic incidents to the local alert feed.</p>
+        {demoStatus && <p role="status" className="mt-2 text-sm text-gray-800">{demoStatus}</p>}
+      </div>
     </div>
   );
 }
@@ -862,6 +842,7 @@ export default function App() {
   const [globalLang, setGlobalLang] = useState("en");
   const { alerts, loading, error } = useAlerts();
   const latestAlert = alerts[0] || null;
+  const hasDemoAlerts = alerts.some(alert => alert.source === "demo");
   const isOnline = !error;
   const activeNodes = new Set(alerts.filter(a => a.node_id).map(a => a.node_id)).size;
 
@@ -880,7 +861,7 @@ export default function App() {
             <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold">
               {activeNodes} {activeNodes === 1 ? 'node' : 'nodes'} active
             </span>
-            {latestAlert && <AlertPulse active={true} />}
+            {latestAlert && latestAlert.source !== "demo" && <AlertPulse active={true} />}
             <span className="relative flex h-3 w-3">
               {isOnline && (
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -896,6 +877,11 @@ export default function App() {
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4">
+        {hasDemoAlerts && (
+          <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950">
+            This feed contains simulated alerts.
+          </p>
+        )}
         {loading && alerts.length === 0 ? (
           <LoadingSpinner text="Connecting to Sahayak Mesh..." />
         ) : (

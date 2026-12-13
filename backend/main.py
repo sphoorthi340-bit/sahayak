@@ -7,7 +7,7 @@ import os
 import sqlite3
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import datetime
 from typing import Optional
 
@@ -26,7 +26,7 @@ OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 OLLAMA_MODEL    = os.getenv("OLLAMA_MODEL", "gemma4:e4b")
 SERIAL_PORT     = os.getenv("SERIAL_PORT", "COM6")
 SERIAL_BAUD     = 115200
-DB_PATH         = "sahayak.db"
+DB_PATH         = os.getenv("SAHAYAK_DB_PATH", "sahayak.db")
 
 _cors_env = os.getenv(
     "CORS_ORIGINS",
@@ -287,12 +287,16 @@ sse_clients: set = set()
 sse_lock = threading.Lock()
 
 def notify_sse(alert_id):
-    alerts = get_recent_alerts(1)
-    if not alerts:
-        return
-    data = alerts[0]
     with sse_lock:
         clients = list(sse_clients)
+    if not clients:
+        return
+    with closing(sqlite3.connect(DB_PATH)) as conn:
+        conn.row_factory = sqlite3.Row
+        alert = conn.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+    if alert is None:
+        return
+    data = dict(alert)
     for q in clients:
         try:
             q.put_nowait(data)
@@ -381,9 +385,10 @@ class HeartbeatRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    loop = asyncio.get_running_loop()
-    t = threading.Thread(target=serial_reader, args=(loop,), daemon=True)
-    t.start()
+    if SERIAL_PORT:
+        loop = asyncio.get_running_loop()
+        t = threading.Thread(target=serial_reader, args=(loop,), daemon=True)
+        t.start()
     print("Sahayak backend started")
     yield
 
