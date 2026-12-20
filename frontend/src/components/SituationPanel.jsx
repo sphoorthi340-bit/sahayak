@@ -1,4 +1,5 @@
-// SituationPanel — AI Village Voice
+import { apiFetch, DEMO } from "../demo/api.js";
+// SituationPanel — {DEMO ? "Drill summary" : "AI Village Voice"}
 // Calls /situation and displays Gemma's village-wide situational analysis
 
 import { useState, useEffect, useCallback } from "react";
@@ -19,7 +20,7 @@ export default function SituationPanel() {
   const fetch_situation = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch("/situation?limit=50");
+      const r = await apiFetch("/situation?limit=50");
       if (r.ok) { setData(await r.json()); setLastFetch(new Date()); }
     } catch (_) {}
     setLoading(false);
@@ -38,8 +39,8 @@ export default function SituationPanel() {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className="text-lg">🧠</span>
-          <p className="font-bold text-sm text-white">AI Village Voice</p>
-          <span className="text-[10px] bg-blue-500 px-2 py-0.5 rounded-full font-bold uppercase">Gemma 4</span>
+          <p className="font-bold text-sm text-white">{DEMO ? "Drill summary" : "AI Village Voice"}</p>
+          <span className="text-[10px] bg-blue-500 px-2 py-0.5 rounded-full font-bold uppercase">{DEMO ? "SAMPLE" : "Gemma 4"}</span>
         </div>
         <button
           onClick={fetch_situation}

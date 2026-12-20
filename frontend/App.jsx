@@ -1,3 +1,4 @@
+import { DEMO, drill, apiFetch, AlertStream } from "./src/demo/api.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import DrillMode from "./src/components/DrillMode.jsx";
 import ZoneMap from "./src/components/ZoneMap.jsx";
@@ -107,7 +108,7 @@ function useAlerts() {
 
   const fetchAlerts = useCallback(async () => {
     try {
-      const r = await fetch(`${API_BASE}/alerts`);
+      const r = await apiFetch(`${API_BASE}/alerts`);
       if (!r.ok) throw new Error("API error");
       const data = await r.json();
       setAlerts(current => mergeAlerts(current, data.alerts || []));
@@ -123,7 +124,7 @@ function useAlerts() {
     fetchAlerts();
     
     // Connect to SSE for real-time updates
-    const sse = new EventSource(`${API_BASE}/stream/alerts`);
+    const sse = new AlertStream(`${API_BASE}/stream/alerts`);
     sse.onopen = fetchAlerts;
     sse.onmessage = (e) => {
       const incoming = JSON.parse(e.data);
@@ -153,7 +154,7 @@ function useInstructions(hazard, userType, lang, severity = "high") {
     if (!hazard || !userType || !lang) return;
     setLoading(true);
     setOffline(false);
-    fetch(`${API_BASE}/instructions/${hazard}/${userType}/${lang}?severity=${severity}`)
+    apiFetch(`${API_BASE}/instructions/${hazard}/${userType}/${lang}?severity=${severity}`)
       .then(r => r.json())
       .then(d => { setData(d); setCached(d); setLoading(false); })
       .catch(() => {
@@ -231,7 +232,12 @@ const CONFIDENCE_BADGE = {
   low:    "🔴 LOW",
 };
 
-function ChatInterface({ userType = "citizen", lang = "en" }) {
+function ChatInterface(props) {
+  if (DEMO) return <p className="text-sm p-3 bg-amber-50 rounded-xl">Offline drill: chat and external model calls are disabled.</p>;
+  return <LiveChatInterface {...props} />;
+}
+
+function LiveChatInterface({ userType = "citizen", lang = "en" }) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([
@@ -262,7 +268,7 @@ function ChatInterface({ userType = "citizen", lang = "en" }) {
     const timeoutId  = setTimeout(() => controller.abort(), 180000);
 
     try {
-      const r = await fetch(`${API_BASE}/ask`, {
+      const r = await apiFetch(`${API_BASE}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userMsg, user_type: userType, language: lang }),
@@ -771,7 +777,7 @@ function InfoView() {
     setStartingDemo(true);
     setDemoStatus("");
     try {
-      const response = await fetch(`${API_BASE}/demo`, { method: "POST" });
+      const response = await apiFetch(`${API_BASE}/demo`, { method: "POST" });
       if (!response.ok) throw new Error("Demo request failed");
       const { status } = await response.json();
       setDemoStatus(status === "already running" ? "A simulation is already running." : "Simulation started. Open Citizen to see the demo alerts.");
@@ -838,7 +844,7 @@ const TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("citizen");
-  const [unlocked, setUnlocked] = useState({ panchayat: false, responder: false });
+  const [unlocked, setUnlocked] = useState({ panchayat: DEMO, responder: DEMO });
   const [globalLang, setGlobalLang] = useState("en");
   const { alerts, loading, error } = useAlerts();
   const latestAlert = alerts[0] || null;
@@ -869,12 +875,20 @@ export default function App() {
               <span className={`relative inline-flex rounded-full h-3 w-3 ${error ? 'bg-red-400' : 'bg-green-500'}`}></span>
             </span>
             <span className={`text-xs font-bold uppercase tracking-wide ${error ? 'text-red-500' : 'text-green-600'}`}>
-              {error ? 'offline' : 'live'}
+              {DEMO ? 'drill' : error ? 'offline' : 'live'}
             </span>
           </div>
         </div>
       </div>
 
+      {DEMO && <section className="m-4 p-4 rounded-xl bg-amber-100 text-amber-950 text-sm">
+          <h2 className="font-bold">Offline incident drill · fictional reports</h2>
+          <p>No radios, hosted events, emergency messages or AI service are connected. State is private to this browser tab and clears on refresh.</p>
+          <button className="bg-slate-900 text-white rounded p-2 mt-2" onClick={() => drill.add()}>Start sample incident</button>{" "}
+          <button className="underline p-2" onClick={() => drill.reconnect()}>Replay reconnect</button>{" "}
+          <button className="underline p-2" onClick={() => location.reload()}>Reset drill</button>
+          <details className="mt-2"><summary>How it works</summary><p>Original path: ESP-NOW → serial → FastAPI → SQLite → SSE → this React dashboard. Hosted path: fictional local events → the same alert merge and role widgets. Reconnect replays IDs to exercise deduplication. Hosted backend isolation remains separate.</p><a className="underline" href="https://github.com/sphoorthi340-bit/sahayak/tree/main/backend/tests">Backend evidence and tests</a></details>
+        </section>}
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4">
         {hasDemoAlerts && (

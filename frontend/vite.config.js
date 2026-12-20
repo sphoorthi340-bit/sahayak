@@ -7,9 +7,10 @@ const apiOrigin = process.env.SAHAYAK_API_ORIGIN || "http://127.0.0.1:8000";
 const allowedHosts = (process.env.SAHAYAK_ALLOWED_HOSTS || "").split(",").map(host => host.trim()).filter(Boolean);
 
 export default defineConfig({
+  base: process.env.SAHAYAK_BASE_PATH || "/",
   plugins: [
     react(),
-    VitePWA({
+    ...(process.env.VITE_SHOWCASE_DEMO === "true" ? [] : [VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       manifest: {
@@ -54,7 +55,7 @@ export default defineConfig({
           }
         ]
       }
-    })
+    })])
   ],
   server: {
     allowedHosts,

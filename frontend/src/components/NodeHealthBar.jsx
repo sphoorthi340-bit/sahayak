@@ -1,3 +1,4 @@
+import { apiFetch } from "../demo/api.js";
 // NodeHealthBar — Village Heartbeat Display
 // Shows active/lost nodes from /nodes/status
 
@@ -8,7 +9,7 @@ export default function NodeHealthBar() {
 
   const fetchNodes = useCallback(async () => {
     try {
-      const r = await fetch("/nodes/status");
+      const r = await apiFetch("/nodes/status");
       if (r.ok) { const d = await r.json(); setNodes(d.nodes || []); }
     } catch (_) {}
   }, []);

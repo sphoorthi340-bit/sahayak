@@ -44,3 +44,9 @@ jobs:
       run: |
         cd frontend
         npm run build
+
+    - name: Check offline drill and build its catalogue path
+      run: |
+        node frontend/src/demo/store.test.mjs
+        cd frontend
+        VITE_SHOWCASE_DEMO=true SAHAYAK_BASE_PATH=/Tech-Portfolio-Website/demos/incident/ npm run build
