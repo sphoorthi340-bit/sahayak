@@ -10,7 +10,7 @@ export default defineConfig({
   base: process.env.SAHAYAK_BASE_PATH || "/",
   plugins: [
     react(),
-    ...(process.env.VITE_SHOWCASE_DEMO === "true" ? [] : [VitePWA({
+    ...((process.env.VITE_SHOWCASE_DEMO === "true" || process.env.VITE_HOSTED_DEMO === "true") ? [] : [VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       manifest: {

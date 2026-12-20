@@ -1,4 +1,4 @@
-import { DEMO, drill, apiFetch, AlertStream } from "./src/demo/api.js";
+import { DEMO, OFFLINE, drill, apiFetch, AlertStream } from "./src/demo/api.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import DrillMode from "./src/components/DrillMode.jsx";
 import ZoneMap from "./src/components/ZoneMap.jsx";
@@ -102,6 +102,7 @@ function mergeAlerts(current, updates) {
 
 // ─── HOOKS (SSE Based) ───────────────────────────────────
 function useAlerts() {
+  const generation = useRef(null);
   const [alerts, setAlerts]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -111,7 +112,9 @@ function useAlerts() {
       const r = await apiFetch(`${API_BASE}/alerts`);
       if (!r.ok) throw new Error("API error");
       const data = await r.json();
-      setAlerts(current => mergeAlerts(current, data.alerts || []));
+      const changed = data.generation && generation.current !== data.generation;
+      if (data.generation) generation.current = data.generation;
+      setAlerts(current => changed ? mergeAlerts([], data.alerts || []) : mergeAlerts(current, data.alerts || []));
       setError(null);
     } catch (e) {
       setError("Cannot reach server");
@@ -233,7 +236,7 @@ const CONFIDENCE_BADGE = {
 };
 
 function ChatInterface(props) {
-  if (DEMO) return <p className="text-sm p-3 bg-amber-50 rounded-xl">Offline drill: chat and external model calls are disabled.</p>;
+  if (DEMO) return <p className="text-sm p-3 bg-amber-50 rounded-xl">Sample drill: chat and external model calls are disabled.</p>;
   return <LiveChatInterface {...props} />;
 }
 
@@ -800,12 +803,13 @@ function InfoView() {
         </p>
       </div>
 
+      {DEMO && <p className="text-sm text-gray-700">Original local architecture below. Hosted sample mode uses fictional events and fixed instructions; no radio or AI model is connected.</p>}
       <ArchitectureDiagram />
 
       <div className="bg-white rounded-2xl p-4 shadow-sm">
         <p className="text-xs text-gray-400 font-medium mb-3 uppercase tracking-wide">Tech Stack</p>
         <div className="flex flex-wrap gap-2">
-          {TECH_STACK.map((tech) => (
+          {TECH_STACK.filter(tech => !DEMO || !tech.label.startsWith("Gemma")).map((tech) => (
             <span
               key={tech.label}
               className={`bg-gradient-to-r ${tech.color} text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-sm`}
@@ -816,11 +820,13 @@ function InfoView() {
         </div>
       </div>
 
+      {!DEMO && (
       <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl p-4 shadow-lg text-center">
         <p className="text-2xl mb-1">🏆</p>
         <p className="text-sm font-bold">Gemma 4 Good Hackathon</p>
         <p className="text-xs opacity-75 mt-1">Kaggle × Google DeepMind 2026</p>
       </div>
+      )}
 
       <div className="bg-white rounded-2xl p-4 shadow-sm">
         <button type="button" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
@@ -882,12 +888,12 @@ export default function App() {
       </div>
 
       {DEMO && <section className="m-4 p-4 rounded-xl bg-amber-100 text-amber-950 text-sm">
-          <h2 className="font-bold">Offline incident drill · fictional reports</h2>
-          <p>No radios, hosted events, emergency messages or AI service are connected. State is private to this browser tab and clears on refresh.</p>
-          <button className="bg-slate-900 text-white rounded p-2 mt-2" onClick={() => drill.add()}>Start sample incident</button>{" "}
-          <button className="underline p-2" onClick={() => drill.reconnect()}>Replay reconnect</button>{" "}
-          <button className="underline p-2" onClick={() => location.reload()}>Reset drill</button>
-          <details className="mt-2"><summary>How it works</summary><p>Original path: ESP-NOW → serial → FastAPI → SQLite → SSE → this React dashboard. Hosted path: fictional local events → the same alert merge and role widgets. Reconnect replays IDs to exercise deduplication. Hosted backend isolation remains separate.</p><a className="underline" href="https://github.com/sphoorthi340-bit/sahayak/tree/main/backend/tests">Backend evidence and tests</a></details>
+          <h2 className="font-bold">{OFFLINE ? "Offline incident drill" : "Hosted incident drill"} · fictional reports</h2>
+          <p>{OFFLINE ? "No radios, hosted events, emergency messages or AI service are connected. State is private to this browser tab and clears on refresh." : "Live FastAPI / SQLite / SSE with fictional server events. No radio or AI service is connected. Guest state expires and may reset after host restart."}</p>
+          <button className="bg-slate-900 text-white rounded p-2 mt-2" onClick={() => OFFLINE ? drill.add() : apiFetch('/demo', {method:'POST'})}>Start sample incident</button>{" "}
+          <button className="underline p-2" onClick={() => OFFLINE ? drill.reconnect() : location.reload()}>Replay reconnect</button>{" "}
+          <button className="underline p-2" onClick={() => OFFLINE ? location.reload() : apiFetch('/demo/reset',{method:'POST'}).then(() => location.reload())}>Reset drill</button>
+          <details className="mt-2"><summary>How it works</summary><p>Original path: ESP-NOW → serial → FastAPI → SQLite → SSE → this React dashboard. {OFFLINE ? "Offline path: fictional local events → the same alert merge and role widgets." : "Hosted path: an isolated guest FastAPI app and SQLite database → real SSE → the same React role widgets. Reset rotates the guest state. Fixed sample instructions replace model calls."}</p><a className="underline" href="https://github.com/sphoorthi340-bit/sahayak/tree/main/backend/tests">Backend evidence and tests</a></details>
         </section>}
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4">

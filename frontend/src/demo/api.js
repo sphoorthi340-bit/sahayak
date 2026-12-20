@@ -1,12 +1,13 @@
 import {DrillStore} from './store.mjs';
-export const DEMO=import.meta.env.VITE_SHOWCASE_DEMO==='true';
+export const OFFLINE=import.meta.env.VITE_SHOWCASE_DEMO==='true';
+export const DEMO=OFFLINE||import.meta.env.VITE_HOSTED_DEMO==='true';
 export const drill=new DrillStore();
 export class AlertStream {
-  constructor(url){if(!DEMO)return new EventSource(url);drill.listeners.add(this);queueMicrotask(()=>this.onopen?.());}
+  constructor(url){if(!OFFLINE)return new EventSource(url);drill.listeners.add(this);queueMicrotask(()=>this.onopen?.());}
   close(){drill.listeners.delete(this);}
 }
 export async function apiFetch(url,options){
-  if(!DEMO)return fetch(url,options);
+  if(!OFFLINE)return fetch(url,options);
   const path=new URL(url,location.origin).pathname;
   const json=data=>Promise.resolve(new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
   if(path==='/alerts')return json({alerts:drill.alerts});

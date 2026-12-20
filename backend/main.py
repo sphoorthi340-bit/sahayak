@@ -26,6 +26,7 @@ OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 OLLAMA_MODEL    = os.getenv("OLLAMA_MODEL", "gemma4:e4b")
 SERIAL_PORT     = os.getenv("SERIAL_PORT", "COM6")
 SERIAL_BAUD     = 115200
+DEMO_EXPIRES_AT = None
 DB_PATH         = os.getenv("SAHAYAK_DB_PATH", "sahayak.db")
 
 _cors_env = os.getenv(
@@ -426,7 +427,15 @@ async def stream_alerts():
             sse_clients.add(q)
         try:
             while True:
-                data = await q.get()
+                try:
+                    if DEMO_EXPIRES_AT is None:
+                        data = await q.get()
+                    else:
+                        data = await asyncio.wait_for(q.get(), max(0.01, DEMO_EXPIRES_AT - time.time()))
+                except asyncio.TimeoutError:
+                    break
+                if data is None:
+                    break
                 yield f"data: {json.dumps(data)}\n\n"
         except asyncio.CancelledError:
             pass

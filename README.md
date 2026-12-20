@@ -77,3 +77,19 @@ For physical bring-up, review [architecture](docs/ARCHITECTURE.md), [the ESP32 b
 The dashboard and local model are prototype aids. Physical range, delivery under outages, and response safety need independent validation. Offline guidance depends on the content already bundled or cached. The role screens demonstrate interface flows and provide no server-side access control. Run the API on a trusted local machine.
 
 [MIT license](LICENSE)
+
+## Isolated hosted incident mode
+
+`backend/demo_host.py` runs the existing FastAPI application and SQLite path separately for each anonymous guest. It reuses the original five-event prerecorded software scenario and real SSE delivery. The React build selects this path with `VITE_HOSTED_DEMO=true`; the earlier static offline build remains available separately.
+
+Each guest has its own app state, database, event queues and scenario task. State expires after one hour, resets rotate the guest generation, and the host permits at most 30 active guests, three streams per guest and ten scenario runs before reset. Guest creation is bounded per client IP. Only fictional scenario actions and read paths are exposed; arbitrary reports, serial/device endpoints, chat and model calls are disabled. Fixed sample instructions are labelled. There are no actual emergency messages or model keys.
+
+```sh
+VITE_HOSTED_DEMO=true SAHAYAK_BASE_PATH=/ npm --prefix frontend run build
+cd backend
+uvicorn demo_host:app --host 127.0.0.1 --port 3111
+```
+
+Twenty Python tests pass locally, including real database separation, closely spaced report IDs, replay-safe snapshots, reset/generation rollover, expiry and blocked endpoints/origins. The hosted browser regression (`frontend/tests/hosted-browser.cjs`) starts the actual scenario, keeps a second browser empty, goes offline across a missed event, reconnects without duplicates and resets. It passes locally. The baseline 19 checks remain included. The browser test needs Playwright plus Chromium and a running host; configure `DEMO_TEST_URL` for the target and `DEMO_SCREENSHOT` for a capture.
+
+`render.yaml` defines a separate Free service with the real backend and compiled frontend on one origin. Enable secure guest cookies using `SAHAYAK_DEMO_HTTPS=1` behind provider TLS. Free hosts sleep and lose local files; a wake/restart creates fresh fictional guest state. The 750 monthly free hours are shared with other free services in the workspace. No paid disk, billing changes, keepalive traffic or production emergency-service promise is included. Roll back this isolated service through its reviewed deployment history.
