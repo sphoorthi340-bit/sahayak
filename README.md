@@ -11,6 +11,8 @@ Sahayak is a disaster-communication prototype built for the Gemma 4 Good hackath
 | Dashboard, PWA shell, and offline drills | `frontend/` |
 
 
+[Launch the hosted incident drill](https://sahayak-incident-demo.onrender.com/) · [How it works](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/projects/incident/) · [Offline fallback](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/demos/incident/)
+
 ## Account-free incident drill
 
 ![Existing React dashboard running a sample incident](docs/preview/incident-1440.png)
@@ -39,7 +41,7 @@ flowchart LR
 | Original local app | ESP-NOW / serial, FastAPI, SQLite, React | Run locally; backend state is not isolated for a public multi-user host |
 | Public offline drill | Same React widgets, explicit build-time sample transport | Browser-local state, fictional reports, no AI/serial/backend requests |
 
-Nineteen backend tests pass locally. The drill store checks two consecutive IDs, reconnect replay and independent stores. Browser role navigation and replay pass with no script errors; 1440 and 390 px emulated captures are included. Hosted backend reconnection, stale network recovery and server-side visitor isolation remain open; the static drill does not claim them.
+Nineteen backend tests pass locally. The drill store checks two consecutive IDs, reconnect replay and independent stores. Browser role navigation and replay pass with no script errors; 1440 and 390 px emulated captures are included. The static drill does not establish hosted backend behavior; the separate hosted mode and its verification are described below.
 
 The existing portfolio Pages site will distribute the explicit demo build at `/Tech-Portfolio-Website/demos/incident/`. PWA service-worker registration is disabled for this build so it cannot intercept another portfolio path. Normal builds retain the existing PWA and backend configuration. Rollback restores the previous catalogue artifact. Source: `frontend/src/demo/`, `frontend/App.jsx`, `backend/tests/`.
 
@@ -93,3 +95,5 @@ uvicorn demo_host:app --host 127.0.0.1 --port 3111
 Twenty Python tests pass locally, including real database separation, closely spaced report IDs, replay-safe snapshots, reset/generation rollover, expiry and blocked endpoints/origins. The hosted browser regression (`frontend/tests/hosted-browser.cjs`) starts the actual scenario, keeps a second browser empty, goes offline across a missed event, reconnects without duplicates and resets. It passes locally. The baseline 19 checks remain included. The browser test needs Playwright plus Chromium and a running host; configure `DEMO_TEST_URL` for the target and `DEMO_SCREENSHOT` for a capture.
 
 `render.yaml` defines a separate Free service with the real backend and compiled frontend on one origin. Enable secure guest cookies using `SAHAYAK_DEMO_HTTPS=1` behind provider TLS. Free hosts sleep and lose local files; a wake/restart creates fresh fictional guest state. The 750 monthly free hours are shared with other free services in the workspace. No paid disk, billing changes, keepalive traffic or production emergency-service promise is included. Roll back this isolated service through its reviewed deployment history.
+
+Public verification on the deployed merge `37e88237ab5a18c1f71caa2b0e9e0add84563c9e` passed two guest cookie jars, secure proxy cookie flags, fictional scenario events, reset and denied model/arbitrary-report/cross-origin actions. Browser inspection confirmed all five reports survive refresh without extra IDs, and reset clears the feed. Two distinct reports from node_01 are part of the original scenario. Network interruption recovery was exercised locally by the hosted browser regression; a physical radio and live AI model were not involved. Render auto-deploy is off: deploy a reviewed revision explicitly and check it before changing catalogue evidence. The demo hides external sharing.
