@@ -1,5 +1,11 @@
 # Sahayak
 
+A disaster-communication prototype with ESP32 field reports and a role-based incident dashboard.
+
+[Launch the hosted incident drill](https://sahayak-incident-demo.onrender.com/) · [How it works](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/projects/incident/) · [Offline fallback](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/demos/incident/) · [All eight demos](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/#projects)
+
+Free hosting may sleep. Open deliberately and allow time to wake. Inspect the [captured dashboard](docs/preview/incident-1440.png) or run the offline fictional sample above while waiting.
+
 Repository owner: [S Shashank Sphoorthi](https://github.com/sphoorthi340-bit).
 
 Sahayak is a disaster-communication prototype built for the Gemma 4 Good hackathon. The ESP32 firmware uses ESP-NOW for field reports. A FastAPI gateway reads base-station serial data, stores incidents in SQLite, and streams updates to a React dashboard for citizens, leaders, and responders.
@@ -11,7 +17,7 @@ Sahayak is a disaster-communication prototype built for the Gemma 4 Good hackath
 | Dashboard, PWA shell, and offline drills | `frontend/` |
 
 
-[Launch the hosted incident drill](https://sahayak-incident-demo.onrender.com/) · [How it works](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/projects/incident/) · [Offline fallback](https://sphoorthi340-bit.github.io/Tech-Portfolio-Website/demos/incident/)
+
 
 ## Account-free incident drill
 
